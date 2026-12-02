@@ -1958,7 +1958,7 @@ function renderApp(){
     const pg=currentUserData?.perfil;
     if(['admin','proprietario','encarregado_est','encarregado_esp'].includes(pg)) tabs.push('esp_painel','esp_apontar','esp_estoque','esp_fichas','esp_operadores','esp_producao_rel','esp_relatorio','esp_config');
     else if(pg==='operador_esp') tabs.push('esp_painel','esp_fichas');
-    else if(pg==='administracao'||pg==='apontador_esp'||temExtraApontadorEsp()) tabs.push('esp_painel','esp_apontar');
+    else if(pg==='administracao'||temExtraApontadorEsp()) tabs.push('esp_painel','esp_apontar');
     else if(pg==='financeiro') tabs.push('esp_painel','esp_producao_rel','esp_relatorio');
     else tabs.push('esp_painel');
     if(!currentTab||!currentTab.startsWith('esp_')) currentTab='esp_painel';
@@ -8094,8 +8094,8 @@ function renderEspApontar(){
   const hoje=today();
   const formulas=configEspuma.formulas||[];
   const perfil=currentUserData?.perfil;
-  const podeProduzir=perfil!=='administracao';
-  const podeRegistrarSaida=['admin','proprietario','encarregado_est','encarregado_esp','operador_esp','administracao'].includes(perfil);
+  const podeProduzir=perfil!=='administracao'&&!temExtraApontadorEsp();
+  const podeRegistrarSaida=['admin','proprietario','encarregado_est','encarregado_esp','operador_esp','administracao'].includes(perfil)||temExtraApontadorEsp();
 
   // Operador padrão: Diego ou primeiro ativo
   if(!window._espOpSel){
@@ -8224,8 +8224,8 @@ window._espModalAcao=function(formulaId){
   const f=(configEspuma.formulas||[]).find(x=>x.id===formulaId);
   if(!f) return;
   const perfil=currentUserData?.perfil;
-  const podeProduzir=perfil!=='administracao';
-  const podeRegistrarSaida=['admin','proprietario','encarregado_est','encarregado_esp','operador_esp','administracao'].includes(perfil);
+  const podeProduzir=perfil!=='administracao'&&!temExtraApontadorEsp();
+  const podeRegistrarSaida=['admin','proprietario','encarregado_est','encarregado_esp','operador_esp','administracao'].includes(perfil)||temExtraApontadorEsp();
   const prontos=blocosProntosEstoque(formulaId);
 
   let opcoes='';
