@@ -1707,10 +1707,15 @@ const TAB_LABELS={
   'ponto_fitas':'Folha de Ponto','relatorio_fitas':'Relatórios','config_fitas':'Configurações','usuarios_fitas':'Usuários',
   'setores_resumo':'Resumo Mensal',
 };
+// Perfil extra 'apontador_esp': conta que mantém o perfil principal e também aponta blocos na Espuma.
+function temExtraApontadorEsp(){ return currentUserData?.perfilExtra==='apontador_esp'; }
+
 // ── Seleção de fábrica ──────────────────────────────────────────
 function renderSelecionarFabrica(){
   const p=PERFIS[currentUserData.perfil]||PERFIS.apontador;
-  const fabricasDisponiveis=(p.fabricas)||['cadeiras'];
+  let fabricasDisponiveis=(p.fabricas)||['cadeiras'];
+  // Quem acumula o papel de apontador da Espuma (perfil extra) também enxerga a fábrica de Estofados.
+  if(temExtraApontadorEsp()&&!fabricasDisponiveis.includes('estofados')) fabricasDisponiveis=[...fabricasDisponiveis,'estofados'];
 
   const fabricas=[
     {id:'cadeiras',     nome:'Fábrica de Cadeiras', icon:'🪑', cor:'#1e40af', bg:'linear-gradient(135deg,#1e40af,#3b82f6)', desc:'Metalúrgica, Enrolamento, Fitas e mais'},
@@ -1808,7 +1813,11 @@ function renderSelecionarSetor(){
     {id:'espuma',     nome:'Blocos de Espuma',  icon:'⬜', desc:'Produção e controle de blocos D20', ativo:true},
   ];
 
-  const setores=currentFabrica==='cadeiras'?setoresCadeiras:setoresEstofados;
+  let setores=currentFabrica==='cadeiras'?setoresCadeiras:setoresEstofados;
+  // Só tem acesso a Estofados por causa do perfil extra: mostra apenas a Espuma.
+  if(currentFabrica==='estofados'&&temExtraApontadorEsp()&&!(PERFIS[currentUserData?.perfil]?.fabricas||[]).includes('estofados')){
+    setores=setores.filter(s=>s.id==='espuma');
+  }
   const fabInfo=currentFabrica==='cadeiras'
     ?{nome:'Fábrica de Cadeiras',icon:'🪑',cor:'#1e40af'}
     :{nome:'Fábrica de Estofados',icon:'🛋️',cor:'#7c3aed'};
@@ -1886,7 +1895,7 @@ window._voltarSetores=()=>{
   // volta pra seleção de fábricas. Financeiro entrou nessa lista quando
   // Contas a Pagar/Receber viraram abas dele — não tem mais o que escolher
   // ali no meio, senão "Trocar setor" ficava só reabrindo o Financeiro de novo.
-  if(currentFabrica==='almoxarifado'||currentFabrica==='caminhoes'||currentFabrica==='manutencao'||currentFabrica==='engenharia'||currentFabrica==='setores_geral'||currentFabrica==='financeiro'){
+  if(currentFabrica==='almoxarifado'||currentFabrica==='caminhoes'||currentFabrica==='manutencao'||currentFabrica==='engenharia'||currentFabrica==='setores_geral'||currentFabrica==='financeiro'||temExtraApontadorEsp()){
     currentFabrica=null;
     currentSetor=null;
     sessionStorage.removeItem('jm_fabrica');
@@ -1949,7 +1958,7 @@ function renderApp(){
     const pg=currentUserData?.perfil;
     if(['admin','proprietario','encarregado_est','encarregado_esp'].includes(pg)) tabs.push('esp_painel','esp_apontar','esp_estoque','esp_fichas','esp_operadores','esp_producao_rel','esp_relatorio','esp_config');
     else if(pg==='operador_esp') tabs.push('esp_painel','esp_fichas');
-    else if(pg==='administracao') tabs.push('esp_painel','esp_apontar');
+    else if(pg==='administracao'||pg==='apontador_esp'||temExtraApontadorEsp()) tabs.push('esp_painel','esp_apontar');
     else if(pg==='financeiro') tabs.push('esp_painel','esp_producao_rel','esp_relatorio');
     else tabs.push('esp_painel');
     if(!currentTab||!currentTab.startsWith('esp_')) currentTab='esp_painel';
@@ -4723,8 +4732,8 @@ window._editarUsuario=id=>{
     type=type||'text';
     return '<div class="form-group"><label>'+label+'</label><input id="'+eid+'" type="'+type+'" value="'+(val||'')+'" style="font-size:13px;border:1px solid #d0d0d0;border-radius:8px;padding:6px 9px;width:100%"></div>';
   };
-  const optsExtraHtml=['','apontador1','apontador2','apontador3','apontador4'].map(function(v){
-    const label=v?('Apontador Enrolamento Terc. — '+APT_CASA[v].nome):'Nenhum';
+  const optsExtraHtml=['','apontador1','apontador2','apontador3','apontador4','apontador_esp'].map(function(v){
+    const label=v==='apontador_esp'?'Apontador Espuma — blocos':v?('Apontador Enrolamento Terc. — '+APT_CASA[v].nome):'Nenhum';
     return '<option value="'+v+'"'+(u.perfilExtra===v?' selected':'')+'>'+label+'</option>';
   }).join('');
   showModal('Editar — '+u.nome,
