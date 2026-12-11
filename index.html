@@ -12552,11 +12552,11 @@ function renderTapFichas(){
   const fichasFiltradas=fichasTap.filter(f=>filtro==='abertas'?f.status==='aberta':f.status==='fechada');
   if(!fichasFiltradas.length){ html+='<div class="card" style="text-align:center;color:#94a3b8;padding:20px">Nenhuma ficha.</div>'; return html; }
 
-  fichasFiltradas.sort((a,b)=>{
-    const da=Math.max(...(a.apontamentos||[]).map(x=>x.data||''));
-    const db=Math.max(...(b.apontamentos||[]).map(x=>x.data||''));
-    return db>da?1:-1;
-  }).forEach(f=>{
+  // Mais recente primeiro: fechadas pela data do fechamento, abertas pelo último
+  // lançamento. (Antes usava Math.max em texto, que não ordenava nada.)
+  const ultimoLanc=f=>(f.apontamentos||[]).map(x=>x.data||'').sort().pop()||'';
+  const chaveOrdem=f=>(filtro==='fechadas'?(f.dataFechamento||''):'')+'|'+ultimoLanc(f);
+  fichasFiltradas.sort((a,b)=>chaveOrdem(b).localeCompare(chaveOrdem(a))).forEach(f=>{
     const t=tapecadores.find(x=>x.id===f.tapId);
     const ganho=calcGanhoTap(f.apontamentos||[]);
     const total=totalPecasTap(f.apontamentos||[]);
@@ -12580,8 +12580,9 @@ function renderTapFichas(){
     html+='<div class="card" style="margin-bottom:10px;border-left:4px solid '+(isAberta?'#0e7490':'#10b981')+'">'
       +'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
       +'<div><div style="font-size:14px;font-weight:700">'+(t?.nome||'—')+'</div>'
-      +'<div style="font-size:11px;color:#64748b">'+periodoLabel+' · '+total+' peças</div></div>'
+      +'<div style="font-size:11px;color:#64748b">'+periodoLabel+' · '+total+' peças'+(!isAberta&&f.dataFechamento?' · fechada em '+fmtDate(f.dataFechamento):'')+'</div></div>'
       +'<div style="text-align:right;display:flex;align-items:center;gap:8px">'
+      +(currentUserData?.perfil==='admin'&&f.status==='fechada'&&!pago?'<button class="btn btn-sm" style="background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd" onclick="window._tapReabrirFicha(\''+f.id+'\')">↩ Reabrir</button>':'')
       +'<div><div style="font-size:18px;font-weight:800;color:'+(pago?'#059669':'#d97706')+'">'+fmtMoeda(ganho)+'</div>'
       +'<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:'+(isAberta?'#cffafe':pago?'#d1fae5':'#fef3c7')+';color:'+(isAberta?'#0e7490':pago?'#065f46':'#92400e')+'">'+( isAberta?'Aberta':pago?'✓ Pago':'Fechada')+'</span>'
       +'</div>'+(podeFechar&&isAberta?'<button class="btn btn-sm btn-warn" onclick="window._tapFecharFicha(\''+f.id+'\')">Fechar</button>':'')
@@ -12618,6 +12619,34 @@ function renderTapFichas(){
   return html;
 }
 window._tapSetFiltro=function(v){ window._tapFichaFiltro=v; reloadTab(); };
+window._tapReabrirFicha=function(id){
+  if(currentUserData?.perfil!=='admin'){showToast('Só o admin pode reabrir fichas.');return;}
+  const f=fichasTap.find(x=>x.id===id);
+  if(!f) return;
+  if(f.pago){showToast('Ficha já paga — não é possível reabrir.');return;}
+  const t=tapecadores.find(x=>x.id===f.tapId);
+  const jaAberta=fichasTap.some(x=>x.id!==id&&x.tapId===f.tapId&&x.status==='aberta');
+  window._pendingReabrirTap=id;
+  showModal('↩ Reabrir ficha',
+    '<div style="font-size:13px;margin-bottom:8px">Reabrir a ficha de <strong>'+(t?.nome||'—')+'</strong>?</div>'
+    +'<div style="font-size:12px;color:#64748b;line-height:1.5">Ela volta para <strong>Abertas</strong> e os lançamentos continuam nela.</div>'
+    +(jaAberta?'<div style="font-size:12px;color:#92400e;background:#fef3c7;border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.5">Esse tapeçador já tem outra ficha aberta. Depois de reabrir, use o botão <strong>Mesclar fichas</strong> no topo da tela.</div>':''),
+    '<button class="btn btn-sm" onclick="window._closeModal()">Cancelar</button>'
+    +'<button class="btn btn-sm btn-primary" onclick="window._tapConfirmarReabrir()">Reabrir</button>');
+};
+window._tapConfirmarReabrir=async function(){
+  if(currentUserData?.perfil!=='admin') return;
+  const id=window._pendingReabrirTap; if(!id) return;
+  closeModal();
+  try{
+    await updateDoc(doc(db,'fichas_tap',id),{status:'aberta',dataFechamento:null});
+    window._pendingReabrirTap=null;
+    showToast('Ficha reaberta!');
+  }catch(e){
+    console.error('Erro ao reabrir ficha:',e);
+    showToast('Erro: '+e.message);
+  }
+};
 
 window._tapMesclarFichas=async function(){
   let mescladas=0;
