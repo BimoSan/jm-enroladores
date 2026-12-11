@@ -6902,6 +6902,8 @@ function gastoMotoristasMes(mes){
 function gastoTacografoMes(mes){
   return abastecimentosDoMes(mes).reduce((s,a)=>s+(parseFloat(a.tacografo)||0),0);
 }
+function gastoAtfTaMes(mes){ return abastecimentosDoMes(mes).reduce((s,a)=>s+(parseFloat(a.atfTa)||0),0); }
+function rotaTotalAtfTa(r){ return (r.abastecimentos||[]).reduce((s,a)=>s+(parseFloat(a.atfTa)||0),0); }
 function rotaTotalTacografo(r){
   return (r.abastecimentos||[]).reduce((s,a)=>s+(parseFloat(a.tacografo)||0),0);
 }
@@ -6976,12 +6978,14 @@ function renderCamRotas(){
   // Stat cards
   const totalGastoMot=rotasMes.reduce((s,r)=>s+(r.abastecimentos||[]).reduce((ss,a)=>ss+(parseFloat(a.gastoMot)||0),0),0);
   const totalTacografo=rotasMes.reduce((s,r)=>s+rotaTotalTacografo(r),0);
+  const totalAtfTa=rotasMes.reduce((s,r)=>s+rotaTotalAtfTa(r),0);
   html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px">'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#1e3a5f,#2563eb)"><div><div class="stat-label">Viagens no mês</div><div class="stat-value">'+rotasMes.length+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#065f46,#10b981)"><div><div class="stat-label">Km rodados</div><div class="stat-value">'+totalKm.toLocaleString('pt-BR',{maximumFractionDigits:0})+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#92400e,#f59e0b)"><div><div class="stat-label">Gasto combustível</div><div class="stat-value" style="font-size:16px">'+fmtMoeda(totalGasto)+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#1e3a5f,#6366f1)"><div><div class="stat-label">Gasto motoristas</div><div class="stat-value" style="font-size:16px">'+fmtMoeda(totalGastoMot)+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#7c2d12,#c2410c)"><div><div class="stat-label">Gasto tacógrafo</div><div class="stat-value" style="font-size:16px">'+fmtMoeda(totalTacografo)+'</div></div></div>'
+    +'<div class="stat-card" style="background:linear-gradient(135deg,#134e4a,#0d9488)"><div><div class="stat-label">Gasto ATF-TA</div><div class="stat-value" style="font-size:16px">'+fmtMoeda(totalAtfTa)+'</div></div></div>'
     +'</div>';
 
   if(!rotasMes.length){
@@ -7002,6 +7006,7 @@ function renderCamRotas(){
     +'<th style="padding:8px 10px;text-align:right">Combust.</th>'
     +'<th style="padding:8px 10px;text-align:right">Gasto Mot.</th>'
     +'<th style="padding:8px 10px;text-align:right">Tacógrafo</th>'
+    +'<th style="padding:8px 10px;text-align:right">ATF-TA</th>'
     +'<th style="padding:8px 10px;text-align:center">Média</th>'
     +'<th style="padding:8px 10px;text-align:center">Postos</th>'
     +(camPodeEditar()?'<th style="padding:8px 10px;text-align:center">Ações</th>':'')
@@ -7024,6 +7029,7 @@ function renderCamRotas(){
         +'<td style="padding:7px 10px;text-align:right;color:#d97706">'+(totalComb>0?fmtMoeda(totalComb):'—')+'</td>'
         +(()=>{const gMot=(r.abastecimentos||[]).reduce((s,a)=>s+(parseFloat(a.gastoMot)||0),0);return '<td style="padding:7px 10px;text-align:right;color:#6366f1">'+(gMot>0?fmtMoeda(gMot):'—')+'</td>';})()
         +(()=>{const tac=rotaTotalTacografo(r);return '<td style="padding:7px 10px;text-align:right;color:#c2410c">'+(tac>0?fmtMoeda(tac):'—')+'</td>';})()
+        +(()=>{const atf=rotaTotalAtfTa(r);return '<td style="padding:7px 10px;text-align:right;color:#0d9488">'+(atf>0?fmtMoeda(atf):'—')+'</td>';})()
         +(()=>{
           const totalLitros=(r.abastecimentos||[]).reduce((s,a)=>s+(parseFloat(a.litros)||0),0);
           const kmRod2=parseFloat(r.kmFinal||0)-parseFloat(r.kmInicial||0);
@@ -7046,6 +7052,7 @@ function renderCamRotas(){
     +'<td style="padding:8px 10px;text-align:right;color:#d97706">'+fmtMoeda(totalGasto)+'</td>'
     +'<td style="padding:8px 10px;text-align:right;color:#6366f1">'+fmtMoeda(totalGastoMot)+'</td>'
     +'<td style="padding:8px 10px;text-align:right;color:#c2410c">'+fmtMoeda(totalTacografo)+'</td>'
+    +'<td style="padding:8px 10px;text-align:right;color:#0d9488">'+fmtMoeda(totalAtfTa)+'</td>'
     +'<td colspan="'+(camPodeEditar()?'3':'2')+'"></td>'
     +'</tr>'
     +'</tbody></table></div>';
@@ -7056,8 +7063,8 @@ function renderCamRotas(){
 // Modal nova rota
 window._abrirNovaRota=function(rota){
   const edit=rota&&rota.id;
-  const r=rota||{data:today(),abastecimentos:[{posto:'',combustivel:'Diesel',valUnit:'',litros:'',totalPago:'',tacografo:'',gastoMot:''}]};
-  const abs=r.abastecimentos||[{posto:'',combustivel:'Diesel',valUnit:'',litros:'',totalPago:'',tacografo:'',gastoMot:''}];
+  const r=rota||{data:today(),abastecimentos:[{posto:'',combustivel:'Diesel',valUnit:'',litros:'',totalPago:'',tacografo:'',atfTa:'',gastoMot:''}]};
+  const abs=r.abastecimentos||[{posto:'',combustivel:'Diesel',valUnit:'',litros:'',totalPago:'',tacografo:'',atfTa:'',gastoMot:''}];
 
   function rowAbs(a,i){
     const postos=camPostos.length?camPostos:[{id:'_p1',nome:'Posto Jati Rede Mais'},{id:'_p2',nome:'Auto Posto Nordeste'},{id:'_p3',nome:'Araújo Petróleo'}];
@@ -7071,6 +7078,7 @@ window._abrirNovaRota=function(rota){
       +'<td style="padding:4px"><input id="abs-litros-'+i+'" type="number" step="0.01" placeholder="Litros" value="'+(a.litros||'')+'" onfocus="this.select()" style="font-size:12px;border:1px solid #d0d0d0;border-radius:6px;padding:4px;width:100%" oninput="window._camCalcTotal('+i+')"></td>'
       +'<td style="padding:4px"><input id="abs-total-'+i+'" type="number" step="0.01" placeholder="Total R$" value="'+(a.totalPago||'')+'" onfocus="this.select()" style="font-size:12px;border:1px solid #d0d0d0;border-radius:6px;padding:4px;width:100%"></td>'
       +'<td style="padding:4px"><input id="abs-tacografo-'+i+'" type="number" step="0.01" placeholder="Tacógrafo" value="'+(a.tacografo||'')+'" onfocus="this.select()" style="font-size:12px;border:1px solid #d0d0d0;border-radius:6px;padding:4px;width:100%"></td>'
+      +'<td style="padding:4px"><input id="abs-atfta-'+i+'" type="number" step="0.01" placeholder="ATF-TA" value="'+(a.atfTa||'')+'" onfocus="this.select()" style="font-size:12px;border:1px solid #d0d0d0;border-radius:6px;padding:4px;width:100%"></td>'
       +'<td style="padding:4px"><input id="abs-gastoMot-'+i+'" type="number" step="0.01" placeholder="Gasto mot." value="'+(a.gastoMot||'')+'" onfocus="this.select()" style="font-size:12px;border:1px solid #d0d0d0;border-radius:6px;padding:4px;width:100%"></td>'
       +'<td style="padding:4px;text-align:center"><button onclick="window._removerAbsRow('+i+')" style="background:none;border:none;cursor:pointer;color:#dc2626;font-size:16px">×</button></td>'
       +'</tr>';
@@ -7115,7 +7123,7 @@ window._abrirNovaRota=function(rota){
     +'</div></div>'
     +'<div style="font-size:12px;font-weight:700;color:#1e3a5f;margin:10px 0 6px">⛽ Abastecimentos durante a rota</div>'
     +'<div style="font-size:11px;color:#64748b;margin-bottom:6px">Se o motorista abasteceu no retorno, já em outro mês, ajuste a data desse abastecimento — ela é o que conta pros relatórios financeiros.</div>'
-    +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:680px;font-size:12px">'
+    +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px;font-size:12px">'
     +'<thead><tr style="background:#f1f5f9">'
     +'<th style="padding:6px 8px;text-align:left">Data</th>'
     +'<th style="padding:6px 8px;text-align:left">Posto</th>'
@@ -7124,6 +7132,7 @@ window._abrirNovaRota=function(rota){
     +'<th style="padding:6px 8px">Litros</th>'
     +'<th style="padding:6px 8px">Total R$</th>'
     +'<th style="padding:6px 8px">Tacógrafo</th>'
+    +'<th style="padding:6px 8px">ATF-TA</th>'
     +'<th style="padding:6px 8px">Gasto mot.</th>'
     +'<th style="padding:6px 8px"></th>'
     +'</tr></thead>'
@@ -7189,8 +7198,9 @@ window._salvarRota=async function(rotaId){
     const litros=parseFloat(document.getElementById('abs-litros-'+i)?.value)||0;
     const totalPago=parseFloat(document.getElementById('abs-total-'+i)?.value)||0;
     const tacografo=parseFloat(document.getElementById('abs-tacografo-'+i)?.value)||0;
+    const atfTa=parseFloat(document.getElementById('abs-atfta-'+i)?.value)||0;
     const gastoMot=parseFloat(document.getElementById('abs-gastoMot-'+i)?.value)||0;
-    if(posto||litros||totalPago||tacografo) abastecimentos.push({data:dataAbs,posto,combustivel,valUnit,litros,totalPago,tacografo,gastoMot});
+    if(posto||litros||totalPago||tacografo||atfTa) abastecimentos.push({data:dataAbs,posto,combustivel,valUnit,litros,totalPago,tacografo,atfTa,gastoMot});
   }
 
   // Abastecimento inicial (não entra na média)
@@ -7653,10 +7663,11 @@ function renderCamRelatorio(){
     const manTotal=camManutencoes.filter(m=>(m.data||'').slice(0,7)===mesStr).reduce((s,m)=>s+(parseFloat(m.valor)||0),0);
     const motTotal=absMes.reduce((s,a)=>s+(parseFloat(a.gastoMot)||0),0);
     const tacTotal=gastoTacografoMes(mesStr);
-    return {mes:MESES[mi],kmTotal,combTotal,manTotal,motTotal,tacTotal,viagens:rotas.length};
+    const atfTotal=gastoAtfTaMes(mesStr);
+    return {mes:MESES[mi],kmTotal,combTotal,manTotal,motTotal,tacTotal,atfTotal,viagens:rotas.length};
   });
 
-  const totalAnual={km:dadosMes.reduce((s,m)=>s+m.kmTotal,0),comb:dadosMes.reduce((s,m)=>s+m.combTotal,0),man:dadosMes.reduce((s,m)=>s+m.manTotal,0),mot:dadosMes.reduce((s,m)=>s+(m.motTotal||0),0),tac:dadosMes.reduce((s,m)=>s+(m.tacTotal||0),0),viagens:dadosMes.reduce((s,m)=>s+m.viagens,0)};
+  const totalAnual={km:dadosMes.reduce((s,m)=>s+m.kmTotal,0),comb:dadosMes.reduce((s,m)=>s+m.combTotal,0),man:dadosMes.reduce((s,m)=>s+m.manTotal,0),mot:dadosMes.reduce((s,m)=>s+(m.motTotal||0),0),tac:dadosMes.reduce((s,m)=>s+(m.tacTotal||0),0),atf:dadosMes.reduce((s,m)=>s+(m.atfTotal||0),0),viagens:dadosMes.reduce((s,m)=>s+m.viagens,0)};
 
   // Por veículo
   const porVeiculo=camVeiculos.map(v=>{
@@ -7665,7 +7676,8 @@ function renderCamRelatorio(){
     const comb=rotasV.reduce((s,r)=>s+rotaTotalCombustivel(r),0);
     const man=camManutencoes.filter(m=>m.veiculoId===v.id&&(m.data||'').slice(0,4)===ano).reduce((s,m)=>s+(parseFloat(m.valor)||0),0);
     const tac=rotasV.reduce((s,r)=>s+rotaTotalTacografo(r),0);
-    return {v,km,comb,man,tac,viagens:rotasV.length,total:comb+man+tac};
+    const atf=rotasV.reduce((s,r)=>s+rotaTotalAtfTa(r),0);
+    return {v,km,comb,man,tac,atf,viagens:rotasV.length,total:comb+man+tac+atf};
   }).filter(x=>x.viagens>0||x.man>0).sort((a,b)=>b.total-a.total);
 
   let html=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
@@ -7682,7 +7694,8 @@ function renderCamRelatorio(){
     +'<div class="stat-card" style="background:linear-gradient(135deg,#4c1d95,#8b5cf6)"><div><div class="stat-label">Gasto manutenção</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnual.man)+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#1e3a5f,#6366f1)"><div><div class="stat-label">Gasto motoristas</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnualMot)+'</div></div></div>'
     +'<div class="stat-card" style="background:linear-gradient(135deg,#7c2d12,#c2410c)"><div><div class="stat-label">Gasto tacógrafo</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnual.tac)+'</div></div></div>'
-    +'<div class="stat-card" style="background:linear-gradient(135deg,#7f1d1d,#ef4444)"><div><div class="stat-label">Custo total</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnual.comb+totalAnual.man+totalAnualMot+totalAnual.tac)+'</div></div></div>'
+    +'<div class="stat-card" style="background:linear-gradient(135deg,#134e4a,#0d9488)"><div><div class="stat-label">Gasto ATF-TA</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnual.atf)+'</div></div></div>'
+    +'<div class="stat-card" style="background:linear-gradient(135deg,#7f1d1d,#ef4444)"><div><div class="stat-label">Custo total</div><div class="stat-value" style="font-size:18px">'+fmtMoeda(totalAnual.comb+totalAnual.man+totalAnualMot+totalAnual.tac+totalAnual.atf)+'</div></div></div>'
     +'</div>';
 
   // Tabela mensal
@@ -7697,6 +7710,7 @@ function renderCamRelatorio(){
     +'<th style="padding:7px 10px;text-align:right">Manutenção</th>'
     +'<th style="padding:7px 10px;text-align:right">Motoristas</th>'
     +'<th style="padding:7px 10px;text-align:right">Tacógrafo</th>'
+    +'<th style="padding:7px 10px;text-align:right">ATF-TA</th>'
     +'<th style="padding:7px 10px;text-align:right">Total</th>'
     +'</tr></thead><tbody>'
     +dadosMes.map((m,i)=>'<tr style="'+(i%2?'background:#f8fafc;':'')+(m.mes===MESES[parseInt(today().slice(5,7))-1]&&today().slice(0,4)===ano?'font-weight:700;background:#eff6ff;':'')+'">'
@@ -7707,7 +7721,8 @@ function renderCamRelatorio(){
       +'<td style="padding:7px 10px;text-align:right;color:#dc2626">'+(m.manTotal?fmtMoeda(m.manTotal):'—')+'</td>'
       +'<td style="padding:7px 10px;text-align:right;color:#6366f1">'+(m.motTotal?fmtMoeda(m.motTotal):'—')+'</td>'
       +'<td style="padding:7px 10px;text-align:right;color:#c2410c">'+(m.tacTotal?fmtMoeda(m.tacTotal):'—')+'</td>'
-      +'<td style="padding:7px 10px;text-align:right;font-weight:700">'+(m.combTotal+m.manTotal+(m.motTotal||0)+(m.tacTotal||0)?fmtMoeda(m.combTotal+m.manTotal+(m.motTotal||0)+(m.tacTotal||0)):'—')+'</td>'
+      +'<td style="padding:7px 10px;text-align:right;color:#0d9488">'+(m.atfTotal?fmtMoeda(m.atfTotal):'—')+'</td>'
+      +'<td style="padding:7px 10px;text-align:right;font-weight:700">'+(m.combTotal+m.manTotal+(m.motTotal||0)+(m.tacTotal||0)+(m.atfTotal||0)?fmtMoeda(m.combTotal+m.manTotal+(m.motTotal||0)+(m.tacTotal||0)+(m.atfTotal||0)):'—')+'</td>'
       +'</tr>').join('')
     +'<tr style="background:#f0f9ff;font-weight:700">'
     +'<td style="padding:8px 10px">TOTAL</td>'
@@ -7717,7 +7732,8 @@ function renderCamRelatorio(){
     +'<td style="padding:8px 10px;text-align:right;color:#dc2626">'+fmtMoeda(totalAnual.man)+'</td>'
     +'<td style="padding:8px 10px;text-align:right;color:#6366f1">'+fmtMoeda(totalAnual.mot||0)+'</td>'
     +'<td style="padding:8px 10px;text-align:right;color:#c2410c">'+fmtMoeda(totalAnual.tac||0)+'</td>'
-    +'<td style="padding:8px 10px;text-align:right">'+fmtMoeda(totalAnual.comb+totalAnual.man+(totalAnual.mot||0)+(totalAnual.tac||0))+'</td>'
+    +'<td style="padding:8px 10px;text-align:right;color:#0d9488">'+fmtMoeda(totalAnual.atf||0)+'</td>'
+    +'<td style="padding:8px 10px;text-align:right">'+fmtMoeda(totalAnual.comb+totalAnual.man+(totalAnual.mot||0)+(totalAnual.tac||0)+(totalAnual.atf||0))+'</td>'
     +'</tr>'
     +'</tbody></table></div></div>';
 
@@ -7733,15 +7749,17 @@ function renderCamRelatorio(){
       +'<th style="padding:7px 10px;text-align:right">Combustível</th>'
       +'<th style="padding:7px 10px;text-align:right">Manutenção</th>'
       +'<th style="padding:7px 10px;text-align:right">Tacógrafo</th>'
+    +'<th style="padding:7px 10px;text-align:right">ATF-TA</th>'
       +'<th style="padding:7px 10px;text-align:right">Total</th>'
       +'</tr></thead><tbody>'
-      +porVeiculo.map(({v,km,comb,man,tac,viagens,total},i)=>'<tr style="'+(i%2?'background:#f8fafc;':'')+'">'
+      +porVeiculo.map(({v,km,comb,man,tac,atf,viagens,total},i)=>'<tr style="'+(i%2?'background:#f8fafc;':'')+'">'
         +'<td style="padding:7px 10px;font-weight:700">'+v.modelo+' <span style="font-size:10px;color:#64748b">'+v.placa+'</span></td>'
         +'<td style="padding:7px 10px;text-align:center">'+viagens+'</td>'
         +'<td style="padding:7px 10px;text-align:right">'+(km?km.toLocaleString('pt-BR',{maximumFractionDigits:0}):'—')+'</td>'
         +'<td style="padding:7px 10px;text-align:right;color:#d97706">'+(comb?fmtMoeda(comb):'—')+'</td>'
         +'<td style="padding:7px 10px;text-align:right;color:#dc2626">'+(man?fmtMoeda(man):'—')+'</td>'
         +'<td style="padding:7px 10px;text-align:right;color:#c2410c">'+(tac?fmtMoeda(tac):'—')+'</td>'
+        +'<td style="padding:7px 10px;text-align:right;color:#0d9488">'+(atf?fmtMoeda(atf):'—')+'</td>'
         +'<td style="padding:7px 10px;text-align:right;font-weight:700">'+fmtMoeda(total)+'</td>'
         +'</tr>').join('')
       +'</tbody></table></div></div>';
